@@ -37,12 +37,14 @@ app.get('/users', async (req, res) => {
 
 
 //jobs related api
-app.post('jobs', async (req, res) => {
+app.post('/jobs', async (req, res) => {
     const job = req.body
     const result = await jobs.insertOne(job)
     res.send(result);
 
 })
+
+
 
 app.get('/jobs', async (req, res) => {
     const cursor = jobs.find({})
