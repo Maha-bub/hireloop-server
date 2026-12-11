@@ -13,6 +13,7 @@ const client = new MongoClient(`mongodb+srv://${process.env.DB_USER}:${process.e
 const database = client.db("hireloopDB");
 const users = database.collection("user")
 const jobs = database.collection("jobs")
+const applications = database.collection("applications")
 
 export async function connectToMongoDB() {
     try {
@@ -86,6 +87,27 @@ app.delete('/jobs/:id', async (req, res) => {
     const query = { _id: new ObjectId(id) };
     const result = await jobs.deleteOne(query)
     res.send(result)
+})
+
+//api for applications saved to database
+app.post('/applications', async (req, res) => {
+    const application = req.body;
+    const result = await applications.insertOne(application);
+    res.send(result);
+})
+
+
+app.get('/applications', async (req, res) => {
+    const query = {};
+
+    if (req.query.applicantId) {
+        query.userId = req.query.applicantId;
+    }
+
+    const cursor = applications.find(query);
+    const result = await cursor.toArray();
+    res.send(result);
+
 })
 
 app.listen(port, () => {
