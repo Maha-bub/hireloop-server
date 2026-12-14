@@ -2,7 +2,7 @@ import express from 'express';
 import 'dotenv/config';
 import cors from 'cors';
 import { MongoClient, ObjectId } from 'mongodb';
-
+import Stripe from 'stripe';
 const app = express()
 const port = process.env.PORT || 5000;
 
@@ -15,6 +15,9 @@ const users = database.collection("user")
 const jobs = database.collection("jobs")
 const applications = database.collection("applications")
 
+const payment = database.collection('payment')
+
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY)
 export async function connectToMongoDB() {
     try {
         await client.connect();
@@ -99,7 +102,6 @@ app.post('/applications', async (req, res) => {
 
 app.get('/applications', async (req, res) => {
     const query = {};
-
     if (req.query.applicantId) {
         query.userId = req.query.applicantId;
     }
@@ -109,6 +111,57 @@ app.get('/applications', async (req, res) => {
     res.send(result);
 
 })
+
+
+app.get('/applications/count', async (req, res) => {
+    const query = {};
+    if (req.query.applicantId) {
+        query.userId = req.query.applicantId;
+    }
+
+    const result = await applications.countDocuments(query)
+    res.send({ count: result })
+})
+
+//payment related apis
+
+app.post('/payments/checkout-verify', async (req, res) => {
+    const { sessionId } = req.body;
+    const {
+        status,
+        payment_status,
+        customer_email,
+        metadata,
+        payment_intent
+    } = await stripe.checkout.sessions.retrieve(sessionId)
+
+    if (status === 'complete' && payment_status === 'paid') {
+        const paymentRecord = {
+            sessionId,
+            status,
+            payment_status,
+            customer_email,
+            userId: metadata.userId,
+            payment_date: new Date(),
+            payment_intent
+        }
+        const result = await payment.insertOne(paymentRecord)
+
+        const query = { _id: new ObjectId(metadata.userId) }
+        const updatedDoc = {
+            $set: {
+                premium: true
+            }
+        }
+        const updatedResult = await users.updateOne({ _id: new ObjectId(metadata.userId) }, updatedDoc)
+        res.send({ success: true, updatedResult })
+        return
+    }
+
+    res.send({ success: false, message: 'Payment verification failed' })
+})
+
+
 
 app.listen(port, () => {
     console.log(`HireLoop Server is running at: ${port}`)
