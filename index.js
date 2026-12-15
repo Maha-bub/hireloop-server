@@ -33,9 +33,24 @@ const connectedClient = connectToMongoDB()
 app.get('/', (req, res) => {
     res.send('HireLoop Server is running fine')
 });
+
+//users related apis
 app.get('/users', async (req, res) => {
     const cursor = users.find({});
     const result = await cursor.toArray();
+    res.send(result);
+})
+
+app.get('/users/:id/premium', async (req, res) => {
+    const id = req.params.id;
+    const query = { _id: new ObjectId(id) };
+    const result = await users.findOne(query, { projection: { premium: 1 } });
+    res.send(result);
+})
+
+app.post('/users', async (req, res) => {
+    const user = req.body;
+    const result = await users.insertOne(user);
     res.send(result);
 })
 
@@ -136,6 +151,11 @@ app.post('/payments/checkout-verify', async (req, res) => {
     } = await stripe.checkout.sessions.retrieve(sessionId)
 
     if (status === 'complete' && payment_status === 'paid') {
+        const paymentExist = { sessionId };
+        if (await payment.findOne(paymentExist)) {
+            res.send({ success: false, message: 'Payment already exists' })
+            return
+        }
         const paymentRecord = {
             sessionId,
             status,
